@@ -1,0 +1,34 @@
+/* Estilos básicos para os gráficos */
+.chart-container {
+  width: 100%;
+  max-width: 1000px;
+  margin: 0 auto;
+  padding: 16px;
+  background-color: #ffffff;
+  border-radius: 12px;
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.08);
+}
+
+.chart-container .recharts-default-tooltip {
+  background-color: rgba(255, 255, 255, 0.95);
+  border: 1px solid #e0e0e0;
+  border-radius: 8px;
+  padding: 8px 12px;
+}
+
+.chart-container .recharts-legend-item-text {
+  color: #444444;
+  font-weight: 500;
+}
+
+.chart-container .recharts-cartesian-axis-tick-value tspan {
+  fill: #666666;
+  font-size: 13px;
+}
+
+.chart-container .recharts-cartesian-grid-horizontal line,
+.chart-container .recharts-cartesian-grid-vertical line {
+  stroke: #ededed;
+}
+
+

@@ -1,0 +1,35 @@
+.metric-card {
+  background-color: rgba(255, 255, 255, 0.94);
+  border-radius: 12px;
+  padding: 24px;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.08);
+  transition: transform 0.2s ease, box-shadow 0.2s ease;
+}
+
+.metric-card:hover {
+  transform: translateY(-2px);
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.12);
+}
+
+.metric-label {
+  font-size: 12px;
+  font-weight: 500;
+  color: #999999;
+  text-transform: uppercase;
+  letter-spacing: 0.5px;
+  margin-bottom: 12px;
+}
+
+.metric-value {
+  font-size: 32px;
+  font-weight: 600;
+  color: var(--brand-blue);
+  margin: 0;
+}
+
+.metric-value:empty::before {
+  content: '-';
+  color: #cccccc;
+}
+
+
