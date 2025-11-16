@@ -45,7 +45,7 @@ type ViewData = {
 };
 
 type ScenarioKey = 'neutro' | 'otimista' | 'pessimista';
-type ShortcutKey = 'overview' | 'history' | 'forecast' | 'vehicle';
+type ShortcutKey = 'overview' | 'history';
 type MetricFormat = 'currency' | 'percentage' | 'text';
 
 type MetricDescriptor = {
@@ -87,8 +87,9 @@ const colorPalette = [
 ];
 
 const monthLabels = ['Jan', 'Fev', 'Mar', 'Abr', 'Mai', 'Jun', 'Jul', 'Ago', 'Set', 'Out', 'Nov', 'Dez'];
-const currentYear = new Date().getFullYear();
-const availableYears = [currentYear - 2, currentYear - 1, currentYear];
+const currentYear = 2028;
+const startYearOptions = [2025, 2026, 2027];
+const availableYears = [2025, 2026, 2027, 2028];
 
 const scenarioMultipliers: Record<ScenarioKey, number> = {
   neutro: 1,
@@ -105,8 +106,6 @@ const scenarioLabels: Record<ScenarioKey, string> = {
 const shortcutOptions: Record<ShortcutKey, string> = {
   overview: 'Visão Geral',
   history: 'Histórico de Vendas',
-  forecast: 'Previsões',
-  vehicle: 'Dashboards por Veículo',
 };
 
 const formatCurrency = (value: number) =>
@@ -167,7 +166,7 @@ const Dashboard = () => {
   const [activeView, setActiveView] = useState('Dashboard Geral');
   const [activeScenario, setActiveScenario] = useState<ScenarioKey>('neutro');
   const [activeShortcut, setActiveShortcut] = useState<ShortcutKey>('overview');
-  const [startYear, setStartYear] = useState<number>(availableYears[0]);
+  const [startYear, setStartYear] = useState<number>(startYearOptions[0]);
 
   const companyConfigs = useMemo<CompanyConfig[]>(() => {
     return companyNames.map((name, index) => {
@@ -361,7 +360,7 @@ const Dashboard = () => {
           </div>
           <div className="toolbar-group">
             <span className="toolbar-label">Filtrar por ano:</span>
-            {availableYears.map((year) => (
+            {startYearOptions.map((year) => (
               <button
                 key={year}
                 className={`toolbar-button ${startYear === year ? 'active' : ''}`}
