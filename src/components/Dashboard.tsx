@@ -186,8 +186,6 @@ const Dashboard = () => {
   const [historyError, setHistoryError] = useState<string | null>(null);
   const [historyLoading, setHistoryLoading] = useState<boolean>(false);
   const [forecastData, setForecastData] = useState<ForecastApi | null>(null);
-  const [forecastError, setForecastError] = useState<string | null>(null);
-  const [forecastLoading, setForecastLoading] = useState<boolean>(false);
 
   const fetchHistory = () => {
     setHistoryLoading(true);
@@ -213,8 +211,6 @@ const Dashboard = () => {
   }, [activeShortcut]);
 
   useEffect(() => {
-    setForecastLoading(true);
-    setForecastError(null);
     fetch(`/api/forecast/${activeScenario}`)
       .then((res) => {
         if (!res.ok) throw new Error(`HTTP ${res.status}`);
@@ -223,11 +219,9 @@ const Dashboard = () => {
       .then((json: ForecastApi) => {
         setForecastData(json);
       })
-      .catch((err) => {
-        setForecastError(String(err));
+      .catch(() => {
         setForecastData(null);
-      })
-      .finally(() => setForecastLoading(false));
+      });
   }, [activeScenario]);
 
   const companyConfigs = useMemo<CompanyConfig[]>(() => {
@@ -351,7 +345,7 @@ const Dashboard = () => {
 
     const barSeries: BarSeries[] = [{ key: 'Vendas', label: 'Vendas', color: '#5B9BD5' }];
     const barData: ChartDatum[] = selectedYears.flatMap((y) =>
-      monthLabels.map((month, idx) => {
+      monthLabels.map((month) => {
         const label = `${month}/${y}`;
         return { month: label, Vendas: Math.round(monthlyMap.get(label) ?? 0) } as ChartDatum;
       })
