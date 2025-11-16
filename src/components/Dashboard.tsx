@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import Sidebar from './Sidebar';
 import MetricCard from './MetricCard';
 import BarChart from './BarChart';
@@ -52,6 +52,21 @@ type MetricDescriptor = {
   label: string;
   value: number;
   format: MetricFormat;
+};
+
+type SaleEntry = {
+  id: number;
+  date: string;
+  product: string;
+  region: string;
+  quantify: number;
+  revenue: number;
+};
+
+type ForecastApi = {
+  scenario: string;
+  predictedRevenue: number;
+  growthRate: number;
 };
 
 const companyNames = [
@@ -167,6 +182,53 @@ const Dashboard = () => {
   const [activeScenario, setActiveScenario] = useState<ScenarioKey>('neutro');
   const [activeShortcut, setActiveShortcut] = useState<ShortcutKey>('overview');
   const [startYear, setStartYear] = useState<number>(startYearOptions[0]);
+  const [historyData, setHistoryData] = useState<SaleEntry[]>([]);
+  const [historyError, setHistoryError] = useState<string | null>(null);
+  const [historyLoading, setHistoryLoading] = useState<boolean>(false);
+  const [forecastData, setForecastData] = useState<ForecastApi | null>(null);
+  const [forecastError, setForecastError] = useState<string | null>(null);
+  const [forecastLoading, setForecastLoading] = useState<boolean>(false);
+
+  const fetchHistory = () => {
+    setHistoryLoading(true);
+    setHistoryError(null);
+    fetch('/api/sales/history')
+      .then((res) => {
+        if (!res.ok) throw new Error(`HTTP ${res.status}`);
+        return res.json();
+      })
+      .then((json: SaleEntry[]) => {
+        setHistoryData(Array.isArray(json) ? json : []);
+      })
+      .catch((err) => {
+        setHistoryError(String(err));
+        setHistoryData([]);
+      })
+      .finally(() => setHistoryLoading(false));
+  };
+
+  useEffect(() => {
+    if (activeShortcut !== 'history') return;
+    fetchHistory();
+  }, [activeShortcut]);
+
+  useEffect(() => {
+    setForecastLoading(true);
+    setForecastError(null);
+    fetch(`/api/forecast/${activeScenario}`)
+      .then((res) => {
+        if (!res.ok) throw new Error(`HTTP ${res.status}`);
+        return res.json();
+      })
+      .then((json: ForecastApi) => {
+        setForecastData(json);
+      })
+      .catch((err) => {
+        setForecastError(String(err));
+        setForecastData(null);
+      })
+      .finally(() => setForecastLoading(false));
+  }, [activeScenario]);
 
   const companyConfigs = useMemo<CompanyConfig[]>(() => {
     return companyNames.map((name, index) => {
@@ -273,6 +335,61 @@ const Dashboard = () => {
     };
   }, [companyConfigs, startYear]);
 
+  const historyView: ViewData | null = useMemo(() => {
+    if (historyData.length === 0) return null;
+    const selectedYears = availableYears.filter((y) => y >= startYear);
+
+    const monthlyMap = new Map<string, number>();
+    historyData.forEach((sale) => {
+      const d = new Date(sale.date);
+      const y = d.getFullYear();
+      const m = d.getMonth();
+      if (!selectedYears.includes(y)) return;
+      const label = `${monthLabels[m]}/${y}`;
+      monthlyMap.set(label, (monthlyMap.get(label) ?? 0) + (sale.revenue ?? 0));
+    });
+
+    const barSeries: BarSeries[] = [{ key: 'Vendas', label: 'Vendas', color: '#5B9BD5' }];
+    const barData: ChartDatum[] = selectedYears.flatMap((y) =>
+      monthLabels.map((month, idx) => {
+        const label = `${month}/${y}`;
+        return { month: label, Vendas: Math.round(monthlyMap.get(label) ?? 0) } as ChartDatum;
+      })
+    );
+
+    const productTotals = historyData.reduce<Record<string, number>>((acc, sale) => {
+      const d = new Date(sale.date);
+      const y = d.getFullYear();
+      if (!selectedYears.includes(y)) return acc;
+      acc[sale.product] = (acc[sale.product] ?? 0) + (sale.revenue ?? 0);
+      return acc;
+    }, {});
+
+    const donutData = Object.entries(productTotals).map(([name, value]) => ({
+      name,
+      value: Math.round(value),
+      color: '#5B9BD5',
+    }));
+
+    const totalRevenue = Object.values(productTotals).reduce((s, v) => s + v, 0);
+
+    return {
+      subtitle: `Histórico de Vendas (${startYear} - ${currentYear})`,
+      forecast: 0,
+      target: 0,
+      actual: Math.round(totalRevenue),
+      metricLabels: {
+        forecast: 'PREVISÃO TOTAL',
+        target: 'META DO PERÍODO',
+        actual: 'RECEITA DO PERÍODO',
+        percent: '% DA META',
+      },
+      barData,
+      barSeries,
+      donutData,
+    };
+  }, [historyData, startYear]);
+
   const fallbackSeries: BarSeries = { key: activeView, label: activeView, color: '#5B9BD5' };
   const fallbackConfig: CompanyConfig = {
     name: activeView,
@@ -298,38 +415,43 @@ const Dashboard = () => {
   };
 
   const baseView = views[activeView] ?? fallbackView;
+  const effectiveView = activeShortcut === 'history' && historyView ? historyView : baseView;
   const scenarioMultiplier = scenarioMultipliers[activeScenario];
 
-  const adjustedForecast = Math.round(baseView.forecast * scenarioMultiplier);
-  const adjustedTarget = Math.round(baseView.target * scenarioMultiplier);
-  const adjustedActual = Math.round(baseView.actual * scenarioMultiplier);
+  const adjustedForecast = Math.round(
+    forecastData?.predictedRevenue ?? effectiveView.forecast * scenarioMultiplier
+  );
+  const adjustedTarget = Math.round(
+    (forecastData ? forecastData.predictedRevenue * 1.07 : effectiveView.target * scenarioMultiplier)
+  );
+  const adjustedActual = Math.round(effectiveView.actual * scenarioMultiplier);
   const percentValue = adjustedTarget === 0 ? 0 : adjustedActual / adjustedTarget;
 
   const metrics: MetricDescriptor[] = [
     {
-      label: baseView.metricLabels.forecast,
+      label: effectiveView.metricLabels.forecast,
       value: adjustedForecast,
       format: 'currency',
     },
     {
-      label: baseView.metricLabels.target,
+      label: effectiveView.metricLabels.target,
       value: adjustedTarget,
       format: 'currency',
     },
     {
-      label: baseView.metricLabels.actual,
+      label: effectiveView.metricLabels.actual,
       value: adjustedActual,
       format: 'currency',
     },
     {
-      label: baseView.metricLabels.percent,
+      label: effectiveView.metricLabels.percent,
       value: percentValue,
       format: 'percentage',
     },
   ];
 
-  const scaledBarData = scaleBarData(baseView.barData, baseView.barSeries, scenarioMultiplier);
-  const scaledDonutData = scaleDonutData(baseView.donutData, scenarioMultiplier);
+  const scaledBarData = scaleBarData(effectiveView.barData, effectiveView.barSeries, scenarioMultiplier);
+  const scaledDonutData = scaleDonutData(effectiveView.donutData, scenarioMultiplier);
 
   return (
     <div className="dashboard-container">
@@ -338,7 +460,7 @@ const Dashboard = () => {
         <div className="dashboard-header">
           <h1>Dashboard de Previsão de Vendas</h1>
           <p className="dashboard-subtitle">
-            {baseView.subtitle} • {scenarioLabels[activeScenario]}
+            {effectiveView.subtitle} • {scenarioLabels[activeScenario]}
           </p>
         </div>
 
@@ -371,7 +493,7 @@ const Dashboard = () => {
             ))}
           </div>
           <div className="toolbar-group">
-            <span className="toolbar-label">Botões de atalho (mock):</span>
+            <span className="toolbar-label">Botões de atalho:</span>
             {Object.keys(shortcutOptions).map((shortcutKey) => {
               const key = shortcutKey as ShortcutKey;
               return (
@@ -386,6 +508,23 @@ const Dashboard = () => {
             })}
           </div>
         </div>
+
+        {activeShortcut === 'history' && (
+          <div>
+            {historyLoading && (
+              <div className="dashboard-status status-loading">Carregando histórico do backend...</div>
+            )}
+            {!historyLoading && historyError && (
+              <div className="dashboard-status status-error">
+                <span>Erro ao carregar histórico: {historyError}</span>
+                <button className="toolbar-button retry-button" onClick={fetchHistory}>Tentar novamente</button>
+              </div>
+            )}
+            {!historyLoading && !historyError && historyData.length === 0 && (
+              <div className="dashboard-status status-empty">Nenhum dado de histórico disponível.</div>
+            )}
+          </div>
+        )}
 
         <div className="metrics-grid">
           {metrics.map((metric) => (
